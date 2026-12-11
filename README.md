@@ -74,6 +74,9 @@ This table summarizes the SDK used by this demo. The demo exercises the features
 | REST | ○ |
 | Game login handoff | ○ |
 | P2P sessions | ~ |
+| Credential lifecycle | ~ |
+| GUIDE | ~ |
+| Chat | ○ |
 | API surface | ~ |
 | Product | ~ |
 | Developer experience | ~ |

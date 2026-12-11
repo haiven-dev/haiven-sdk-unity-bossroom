@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Haiven.Sdk;
-using Haiven.Sdk.Contracts;
+using Haiven.Sdk.Contracts.V0;
 using Haiven.Sdk.Rest;
 
 namespace Haiven.Demo.BossRoom
@@ -222,7 +222,7 @@ namespace Haiven.Demo.BossRoom
         }
 
         /// <summary>Adds a channel message, unless it is one of ours already shown by its client id.</summary>
-        public void Incoming(ChatMessageV0 message, string channelId)
+        public void Incoming(ChatMessage message, string channelId)
         {
             if (message.ChannelId != channelId || string.IsNullOrEmpty(message.Content)) return;
             var own = message.ClientMessageId != null && keyed.ContainsKey(message.ClientMessageId);

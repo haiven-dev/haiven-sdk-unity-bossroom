@@ -99,8 +99,8 @@ platform-sensitive boundary:
 var tokens = new MemoryHandoffTokenStore();
 var coordinator = new HandoffCoordinator(
     new HandoffOptions(
-        new Uri("https://app.haiven.gg/connect/game"),
-        new Uri("https://api.haiven.gg/v0/auth/handoff/exchange"),
+        new Uri("https://haiven.gg/connect/game"),
+        new Uri("https://haiven.gg/v0/auth/handoff/exchange"),
         "your-public-integration-id",
         new Uri("your-game://haiven/callback")),
     new UnityHandoffBrowser(),
@@ -143,7 +143,7 @@ browser opens, answers the matching `GET` with a static page that echoes
 nothing, and hands the unparsed callback back to the coordinator:
 
 ```csharp
-using (var listener = LoopbackHandoffListener.Start(options.RedirectUri))
+using (var listener = LoopbackHandoffListener.Start(redirectUri))
 {
     // BeginLogin, wait for the redirect, then CompleteAsync, on the caller's context.
     var credential = await coordinator.LoginAsync(listener, cancellationToken);

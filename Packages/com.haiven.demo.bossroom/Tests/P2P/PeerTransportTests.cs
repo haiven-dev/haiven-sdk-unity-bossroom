@@ -123,7 +123,8 @@ namespace Haiven.Demo.BossRoom.P2P.Tests
             yield return pair.Connect();
 
             Assert.That(pair.Host.IsOpen || pair.Guest.IsOpen, Is.False, "a channel opened to an unadmitted peer");
-            Assert.That(pair.GuestClosed, Is.Not.Null, "the guest did not report the failed handshake");
+            // Connect returns when either side closes, and the host may close first.
+            yield return Until(() => pair.GuestClosed != null, message: "the guest did not report the failed handshake");
             Debug.Log($"[haiven-webrtc] tampered fingerprint: guest closed with '{pair.GuestClosed}'");
         }
 
@@ -211,12 +212,12 @@ namespace Haiven.Demo.BossRoom.P2P.Tests
             return bytes;
         }
 
-        private static IEnumerator Until(Func<bool> condition, float timeout = Timeout)
+        private static IEnumerator Until(Func<bool> condition, float timeout = Timeout, string message = "timed out")
         {
             var deadline = Time.realtimeSinceStartup + timeout;
             while (!condition())
             {
-                if (Time.realtimeSinceStartup > deadline) Assert.Fail("timed out");
+                if (Time.realtimeSinceStartup > deadline) Assert.Fail(message);
                 yield return null;
             }
         }

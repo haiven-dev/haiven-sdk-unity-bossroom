@@ -53,9 +53,8 @@ namespace Haiven.Demo.BossRoom
     }
 
     /// <summary>
-    /// "Sign in with Haiven" for the desktop demo: the SDK's PKCE handoff
-    /// (<see cref="HandoffCoordinator"/>) over a fixed loopback redirect
-    /// (<see cref="LoopbackHandoffListener"/>). The access token is held in
+    /// "Sign in with Haiven" for the desktop demo: the SDK's one-call loopback
+    /// sign-in (<see cref="HandoffSignIn"/>). The access token is held in
     /// memory only and is never logged, shown, or persisted. A non-empty
     /// HAIVEN_DEMO_ACCESS_TOKEN is the shortcut: the demo starts signed in and
     /// never opens the browser.
@@ -209,18 +208,16 @@ namespace Haiven.Demo.BossRoom
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken, attempt!.Token);
                 timeout.CancelAfter(WaitTimeout);
-                var coordinator = new HandoffCoordinator(
+                // A fresh store, so a stopped attempt cannot resume into the next one.
+                // StartAsync binds the redirect before the browser opens.
+                var received = await HandoffSignIn.StartAsync(
                     options,
                     Browser,
-                    new MemoryHandoffTransactionStore(),
-                    new MemoryHandoffTokenStore(),
                     exchange,
                     new ImmediateHandoffDispatcher(),
+                    new MemoryHandoffTokenStore(),
+                    timeout.Token,
                     clock);
-                HandoffCredential received;
-                // Bound before the browser opens, so a busy port fails here, not after the player signs in.
-                using (var listener = LoopbackHandoffListener.Start(options.RedirectUri))
-                    received = await coordinator.LoginAsync(listener, timeout.Token);
                 if (received.HasExpired(clock.UtcNow))
                 {
                     Publish(SessionExpired);

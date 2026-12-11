@@ -113,10 +113,10 @@ namespace Haiven.Demo.BossRoom
             ChatHistory = chatHistory;
         }
 
-        /// <summary>REST base URL including the version prefix, for example https://api.haiven.gg/v0.</summary>
+        /// <summary>REST base URL including the version prefix, for example https://haiven.gg/v0.</summary>
         public string BaseUrl { get; }
 
-        /// <summary>Realtime socket URL, for example wss://api.haiven.gg/v0/ws.</summary>
+        /// <summary>Realtime socket URL, for example wss://haiven.gg/v0/ws.</summary>
         public string RealtimeUrl { get; }
 
         public string AppId { get; }

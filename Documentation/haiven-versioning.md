@@ -8,8 +8,9 @@ Releases are published on this repository's [GitHub Releases page](https://githu
 
 Each release carries:
 
-- `com.haiven.demo.bossroom-<version>.tgz`: the Haiven Boss Room demo package (`Packages/com.haiven.demo.bossroom`) in `npm pack` layout. The rest of the project is Unity's Boss Room sample and its Git LFS assets, which releases do not attach; clone this repository for the whole game.
-- `SHA256SUMS`: the SHA-256 digest of every asset, in `sha256sum` format. Check a download with `sha256sum -c SHA256SUMS`.
+- `com.haiven.demo.bossroom-<version>-source.tgz`: the Haiven Boss Room demo package (`Packages/com.haiven.demo.bossroom`) in `npm pack` layout. The rest of the project is Unity's Boss Room sample and its Git LFS assets, which releases do not attach; clone this repository for the whole game.
+- `DOWNLOADS.md`: which file to download. Files ending in `-source` are source; everything else is a ready-to-use binary.
+- `SHA256SUMS`: the SHA-256 digest of every asset above, in `sha256sum` format. Check a download with `sha256sum --ignore-missing -c SHA256SUMS`.
 
 The release notes list each asset with its digest and name the source commit it was built from.
 

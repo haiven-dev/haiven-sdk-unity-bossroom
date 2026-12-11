@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,7 +28,7 @@ namespace Haiven.Demo.BossRoom.Lobby
         InRoom,
     }
 
-    /// <summary>One room in the list, as <c>GET /v0/games/{game_id}/sessions</c> returns it.</summary>
+    /// <summary>One room in the list, as the session list returns it.</summary>
     public sealed class SessionListing
     {
         public string SessionId = "";
@@ -255,12 +254,8 @@ namespace Haiven.Demo.BossRoom.Lobby
             if (p2p != null) return true;
             var settings = HaivenBossRoomDemo.Current?.Settings;
             if (settings == null) return false;
-            if (!long.TryParse(settings.AppId, NumberStyles.None, CultureInfo.InvariantCulture, out var gameId))
-            {
-                Status = "HAIVEN_DEMO_APP_ID must be the game's numeric id for Haiven rooms.";
-                return false;
-            }
-            sessions = new HaivenSessionsClient(new CurrentRest(() => boundClient?.Rest), gameId);
+            // The session routes name the game the environment id starts with.
+            sessions = new HaivenSessionsClient(new CurrentRest(() => boundClient?.Rest), settings.IntegrationId);
             p2p = new HaivenP2PSession(sessions, () => Time.realtimeSinceStartupAsDouble);
             p2p.IceOptionsChanged += options =>
             {

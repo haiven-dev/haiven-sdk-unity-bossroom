@@ -2,7 +2,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -27,8 +26,9 @@ namespace Haiven.Demo.BossRoom.PlayModeTests
     /// over WebRTC with signaling and TURN credentials from the sockets.
     ///
     /// Needs a backend such as the game service's SDK demo stack with sessions turned
-    /// on, named by HAIVEN_LOBBY_BASE_URL (for example http://127.0.0.1:18480/v0),
-    /// HAIVEN_LOBBY_APP_ID and HAIVEN_LOBBY_INTEGRATION_ID; ignored without them.
+    /// on, named by HAIVEN_LOBBY_BASE_URL (for example http://127.0.0.1:18480/v0)
+    /// and HAIVEN_LOBBY_INTEGRATION_ID, an environment id such as
+    /// 100427-k3f9x2m7q4wd; ignored without them.
     /// The sign-in page is the stack's development stand-in at /connect/game,
     /// which takes a subject so the two players are two accounts.
     /// </summary>
@@ -57,12 +57,12 @@ namespace Haiven.Demo.BossRoom.PlayModeTests
         [UnityTest]
         public IEnumerator HostListsJoinsAndPlaysThroughTheSdkController()
         {
-            if (!Configured(out var baseUrl, out var appId, out var integration)) yield break;
+            if (!Configured(out var baseUrl, out var integration)) yield break;
             Player? host = null, guest = null;
             yield return Run(async () =>
             {
-                host = await Player.SignInAsync(baseUrl, appId, integration, "lobby-test-host-" + Short());
-                guest = await Player.SignInAsync(baseUrl, appId, integration, "lobby-test-guest-" + Short());
+                host = await Player.SignInAsync(baseUrl, integration, "lobby-test-host-" + Short());
+                guest = await Player.SignInAsync(baseUrl, integration, "lobby-test-guest-" + Short());
             });
             disposables.Add(host!);
             disposables.Add(guest!);
@@ -130,13 +130,13 @@ namespace Haiven.Demo.BossRoom.PlayModeTests
         [UnityTest]
         public IEnumerator AGuestResumesOnANewSocketWithinTheWindow()
         {
-            if (!Configured(out var baseUrl, out var appId, out var integration)) yield break;
+            if (!Configured(out var baseUrl, out var integration)) yield break;
             Player? host = null, guest = null;
             HaivenSessionAdmission? created = null, joined = null;
             yield return Run(async () =>
             {
-                host = await Player.SignInAsync(baseUrl, appId, integration, "lobby-resume-host-" + Short());
-                guest = await Player.SignInAsync(baseUrl, appId, integration, "lobby-resume-guest-" + Short());
+                host = await Player.SignInAsync(baseUrl, integration, "lobby-resume-host-" + Short());
+                guest = await Player.SignInAsync(baseUrl, integration, "lobby-resume-guest-" + Short());
             });
             disposables.Add(host!);
             disposables.Add(guest!);
@@ -171,13 +171,13 @@ namespace Haiven.Demo.BossRoom.PlayModeTests
         [UnityTest]
         public IEnumerator AGuestWhoseClientIsDisposedResumesOnTheNextSocket()
         {
-            if (!Configured(out var baseUrl, out var appId, out var integration)) yield break;
+            if (!Configured(out var baseUrl, out var integration)) yield break;
             Player? host = null, guest = null;
             HaivenSessionAdmission? created = null, joined = null;
             yield return Run(async () =>
             {
-                host = await Player.SignInAsync(baseUrl, appId, integration, "lobby-disposed-host-" + Short());
-                guest = await Player.SignInAsync(baseUrl, appId, integration, "lobby-disposed-guest-" + Short());
+                host = await Player.SignInAsync(baseUrl, integration, "lobby-disposed-host-" + Short());
+                guest = await Player.SignInAsync(baseUrl, integration, "lobby-disposed-guest-" + Short());
             });
             disposables.Add(host!);
             disposables.Add(guest!);
@@ -213,13 +213,13 @@ namespace Haiven.Demo.BossRoom.PlayModeTests
         [UnityTest, Timeout(120000)]
         public IEnumerator AGuestWithoutASocketLosesTheRoomAndTheHostDropsIt()
         {
-            if (!Configured(out var baseUrl, out var appId, out var integration)) yield break;
+            if (!Configured(out var baseUrl, out var integration)) yield break;
             Player? host = null, guest = null;
             HaivenSessionAdmission? created = null;
             yield return Run(async () =>
             {
-                host = await Player.SignInAsync(baseUrl, appId, integration, "lobby-late-host-" + Short());
-                guest = await Player.SignInAsync(baseUrl, appId, integration, "lobby-late-guest-" + Short());
+                host = await Player.SignInAsync(baseUrl, integration, "lobby-late-host-" + Short());
+                guest = await Player.SignInAsync(baseUrl, integration, "lobby-late-guest-" + Short());
             });
             disposables.Add(host!);
             disposables.Add(guest!);
@@ -256,13 +256,12 @@ namespace Haiven.Demo.BossRoom.PlayModeTests
             yield return Run(() => host.P2P.LeaveAsync());
         }
 
-        private static bool Configured(out string baseUrl, out string appId, out string integration)
+        private static bool Configured(out string baseUrl, out string integration)
         {
             baseUrl = Environment.GetEnvironmentVariable("HAIVEN_LOBBY_BASE_URL") ?? "";
-            appId = Environment.GetEnvironmentVariable("HAIVEN_LOBBY_APP_ID") ?? "";
             integration = Environment.GetEnvironmentVariable("HAIVEN_LOBBY_INTEGRATION_ID") ?? "";
-            if (baseUrl.Length == 0 || appId.Length == 0 || integration.Length == 0)
-                Assert.Ignore("HAIVEN_LOBBY_BASE_URL, HAIVEN_LOBBY_APP_ID and HAIVEN_LOBBY_INTEGRATION_ID are not set");
+            if (baseUrl.Length == 0 || integration.Length == 0)
+                Assert.Ignore("HAIVEN_LOBBY_BASE_URL and HAIVEN_LOBBY_INTEGRATION_ID are not set");
             return true;
         }
 
@@ -343,12 +342,13 @@ namespace Haiven.Demo.BossRoom.PlayModeTests
             private HaivenSessionCore? session;
             private bool disposed;
 
-            private Player(string baseUrl, string appId, string token)
+            private Player(string baseUrl, string integration, string token)
             {
                 this.baseUrl = baseUrl;
                 this.token = token;
-                rest = new BearerRestTransport(baseUrl, appId, () => token);
-                Sessions = new HaivenSessionsClient(rest, long.Parse(appId, CultureInfo.InvariantCulture));
+                // The App ID header is the digits the environment id starts with.
+                rest = new BearerRestTransport(baseUrl, integration.Split('-')[0], () => token);
+                Sessions = new HaivenSessionsClient(rest, integration);
                 P2P = new HaivenP2PSession(Sessions, () => Time.realtimeSinceStartupAsDouble);
             }
 
@@ -358,9 +358,9 @@ namespace Haiven.Demo.BossRoom.PlayModeTests
 
             public bool Ready => P2P.Channel?.IsOpen == true;
 
-            public static async Task<Player> SignInAsync(string baseUrl, string appId, string integration, string subject)
+            public static async Task<Player> SignInAsync(string baseUrl, string integration, string subject)
             {
-                var player = new Player(baseUrl, appId, await HandoffAsync(baseUrl, integration, subject));
+                var player = new Player(baseUrl, integration, await HandoffAsync(baseUrl, integration, subject));
                 await player.OpenSocketAsync();
                 return player;
             }
