@@ -54,6 +54,7 @@ namespace Haiven.Demo.BossRoom
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private DemoSettings? settings;
         private BearerRestTransport? publicRest;
+        private BearerRestTransport? analyticsRest;
         private SystemNetSocket? socket;
         private BearerRestTransport? rest;
         private HaivenDemoClient? client;
@@ -220,13 +221,20 @@ namespace Haiven.Demo.BossRoom
             signIn.Changed += PresentSignIn;
             view.ShowSignIn(signIn.Current);
             publicRest = BearerRestTransport.Anonymous(settings.BaseUrl, settings.AppId);
-            // Analytics is opt-in (HAIVEN_DEMO_ANALYTICS). It posts anonymously: the
-            // body never names a player, and a lapsed account token cannot refuse a
-            // batch.
+            // Analytics is opt-in (HAIVEN_DEMO_ANALYTICS). Extended batches carry the
+            // signed-in player's bearer so the API can apply its age floor to the
+            // account; Essential batches and error reports post anonymously.
+            // This transport reads the current bearer on every send. Disconnect drops
+            // signed-in batches when that sign-in ends, so a retry cannot carry the
+            // next account's bearer.
+            var analyticsSignIn = signIn;
+            analyticsRest = new BearerRestTransport(
+                settings.BaseUrl, settings.AppId, () => analyticsSignIn.AccessToken);
             analytics = DemoAnalytics.CreateIfOptedIn(
-                new RestApi(publicRest),
+                new RestApi(analyticsRest),
                 settings,
-                CreateAnalyticsScheduler);
+                CreateAnalyticsScheduler,
+                anonymousApi: new RestApi(publicRest));
             motd = new DemoMotdController(new RestApi(publicRest), settings.IntegrationId);
             motd.Changed += PresentMotd;
             // Chat that is already open starts the same browser handoff as the
@@ -333,7 +341,11 @@ namespace Haiven.Demo.BossRoom
         /// <summary>Drops the signed-in session: the client, its socket, and its bearer transport.</summary>
         private void Disconnect()
         {
+            var signInEnded = signIn == null || signIn.Current.State != DemoSignInState.SignedIn;
             analytics?.SessionEnded();
+            // A socket reconnect stays signed in and may still send this session's
+            // events. A sign-in that has ended must not leave them for the next account.
+            if (signInEnded) analytics?.EndSignIn();
             if (client != null)
             {
                 client.Log.Changed -= Redraw;
@@ -516,6 +528,7 @@ namespace Haiven.Demo.BossRoom
             socket?.Dispose();
             rest?.Dispose();
             publicRest?.Dispose();
+            analyticsRest?.Dispose();
             lifetime.Dispose();
         }
 

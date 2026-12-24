@@ -64,7 +64,8 @@ namespace Haiven.Demo.BossRoom
         public static readonly TimeSpan ShutdownFlushTimeout = TimeSpan.FromSeconds(2);
 
         private readonly AnalyticsBatcher batcher;
-        private readonly RestApi api;
+        // Error reports, sent without the player's bearer when an anonymous client is given.
+        private readonly RestApi errorApi;
         private readonly AnalyticsContext context;
         private readonly string analyticsSessionId;
         private readonly Func<DateTimeOffset> utcNow;
@@ -77,34 +78,45 @@ namespace Haiven.Demo.BossRoom
 
         private DemoAnalytics(
             RestApi api,
+            RestApi? anonymousApi,
             AnalyticsContext context,
             string analyticsSessionId,
             IAnalyticsScheduler? scheduler,
             AnalyticsBatcherOptions? options,
             Func<DateTimeOffset>? utcNow)
         {
-            this.api = api;
+            errorApi = anonymousApi ?? api;
             this.context = context;
             this.analyticsSessionId = analyticsSessionId;
             this.utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
-            batcher = new AnalyticsBatcher(api, context, options, analyticsSessionId, scheduler);
+            batcher = new AnalyticsBatcher(api, context, options, analyticsSessionId, scheduler, anonymousApi);
+            // The demo exists only after the presenter opted in, which is the Extended consent
+            // its session and playtime events need; the batcher's default sends nothing.
+            batcher.SetConsent(TelemetryConsent.Extended);
         }
 
         /// <summary>
         /// Telemetry posting to <c>POST /sdk/analytics/events</c> and
-        /// <c>POST /sdk/telemetry/errors</c> through <paramref name="api"/>.
+        /// <c>POST /sdk/telemetry/errors</c>. Extended batches go through the signed-in
+        /// <paramref name="api"/>, which carries the bearer so the API can apply its age
+        /// floor to the account;
+        /// Essential batches and error reports go through <paramref name="anonymousApi"/>
+        /// when one is given. Without it, error reports use <paramref name="api"/> and the
+        /// batcher sends nothing under Essential.
         /// </summary>
         public static DemoAnalytics Create(
             RestApi api,
             DemoSettings settings,
             IAnalyticsScheduler? scheduler = null,
             AnalyticsBatcherOptions? options = null,
-            Func<DateTimeOffset>? utcNow = null)
+            Func<DateTimeOffset>? utcNow = null,
+            RestApi? anonymousApi = null)
         {
             if (api is null) throw new ArgumentNullException(nameof(api));
             if (settings is null) throw new ArgumentNullException(nameof(settings));
             return new DemoAnalytics(
                 api,
+                anonymousApi,
                 ContextFor(settings),
                 Guid.NewGuid().ToString("D"),
                 scheduler,
@@ -122,12 +134,13 @@ namespace Haiven.Demo.BossRoom
             DemoSettings settings,
             Func<IAnalyticsScheduler?> scheduler,
             AnalyticsBatcherOptions? options = null,
-            Func<DateTimeOffset>? utcNow = null)
+            Func<DateTimeOffset>? utcNow = null,
+            RestApi? anonymousApi = null)
         {
             if (settings is null) throw new ArgumentNullException(nameof(settings));
             if (scheduler is null) throw new ArgumentNullException(nameof(scheduler));
             if (!settings.AnalyticsOptIn) return null;
-            return Create(api, settings, scheduler(), options, utcNow);
+            return Create(api, settings, scheduler(), options, utcNow, anonymousApi);
         }
 
         /// <summary>The runtime context every batch carries: integration, platform, environment, SDK.</summary>
@@ -187,6 +200,18 @@ namespace Haiven.Demo.BossRoom
 
         /// <summary>The socket could not open: <c>sdk.health</c> error.</summary>
         public void ConnectFailed() => Health(false, utcNow());
+
+        /// <summary>
+        /// Drops signed-in analytics still queued or retrying. Call it when the sign-in
+        /// that produced those events ends, before another account's bearer can be read.
+        /// Events accepted under Essential stay queued. The open session is cleared so
+        /// the next sign-in can start its own.
+        /// </summary>
+        public void EndSignIn()
+        {
+            sessionStartedAt = null;
+            batcher.DropSignedInWork();
+        }
 
         /// <summary>
         /// Ends an open session: <c>session.end</c> and one <c>playtime</c> delta ending
@@ -297,7 +322,7 @@ namespace Haiven.Demo.BossRoom
         {
             try
             {
-                await api.PostSdkTelemetryErrorsAsync(request).ConfigureAwait(false);
+                await errorApi.PostSdkTelemetryErrorsAsync(request).ConfigureAwait(false);
                 return true;
             }
             catch (Exception)

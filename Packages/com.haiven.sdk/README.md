@@ -29,7 +29,14 @@ core as generated source, including `BuiltInJsonCodec`. No managed DLL or NuGet
 restore is required for the default install.
 
 For `AnalyticsBatcher`, add `UnityAnalyticsScheduler` to a long-lived game
-object and pass it as the batcher's `scheduler`. It uses ordinary tasks in the
+object and pass it as the batcher's `scheduler`. The batcher queues and sends
+nothing until the host sets `AnalyticsBatcherOptions.Consent` or calls
+`SetConsent` with `TelemetryConsent.Essential` (only `sdk.health` and
+`game.launch`, with no session id) or, after the player opts in,
+`TelemetryConsent.Extended`. Extended batches go through the batcher's `api`,
+which may attach the signed-in player's bearer; Essential batches go through
+its `anonymousApi`, a `RestApi` over a `UnityRestApiTransport` with no token
+source. Without an `anonymousApi`, Essential queues and sends nothing. It uses ordinary tasks in the
 editor and desktop/mobile players, and Unity coroutines in a WebGL player so
 enqueue, flush, retry delays, and diagnostics do not depend on a thread pool.
 
